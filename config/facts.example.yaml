@@ -1,0 +1,20 @@
+# Example application facts. Copy to private/facts.yaml (git-ignored) and fill in.
+# Leave a value empty to have `job-agent apply` show it as ASK (never guessed).
+full_name: Jane Doe
+email: jane@example.com
+phone: "+91-0000000000"
+current_location: Bengaluru
+current_company: Example Corp
+current_title: Software Engineer
+linkedin_url: https://linkedin.com/in/example
+github_url: https://github.com/example
+portfolio_url:
+degree: B.E. Computer Science
+graduation_year: 2024
+career_start: "2025-07"        # total experience is computed from this
+notice_period:                 # e.g. "30 days" or "Immediate"
+current_ctc:
+share_current_ctc:             # true / false — may forms see your current CTC?
+expected_ctc:
+willing_to_relocate:           # e.g. "Yes, within India"
+work_authorization:            # e.g. "Indian citizen"

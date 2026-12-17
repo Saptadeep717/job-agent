@@ -1,0 +1,13 @@
+<!doctype html><html><body>
+<form onsubmit="window.__submitted = true; return false;">
+  <input name="name" aria-label="Full name" required>
+  <input name="email" placeholder="Email" required>
+  <input name="phone" placeholder="Phone">
+  <input name="org" placeholder="Current company">
+  <input name="urls[GitHub]" aria-label="GitHub URL">
+  <input type="file" name="resume" aria-label="Attach resume/CV">
+  <textarea name="comments" aria-label="Additional information"></textarea>
+  <button type="submit">Submit application</button>
+</form>
+<script>window.__submitted = false;</script>
+</body></html>

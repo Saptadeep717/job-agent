@@ -1,0 +1,30 @@
+# Private candidate data and outputs
+private/*
+!private/README.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+credentials*.json
+token*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Claude Code: personal settings (permissions, local paths)
+.claude/settings.local.json

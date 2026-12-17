@@ -1,0 +1,62 @@
+# Example profile for a data scientist / ML engineer. Copy to private/profile.yaml and edit.
+# Same engine, different config: titles, stacks, resume versions, role fit and searches.
+
+candidate:
+  first_name: Jane
+  last_name: Doe
+  role_tag: DS                # resume files: Jane_Doe_DS_<Company>.pdf
+
+targets:
+  title_keywords: [data scientist, machine learning engineer, ml engineer, applied scientist,
+                   data analyst, analytics engineer, ai engineer, research engineer]
+  exclude_title_words: [senior, sr, lead, principal, staff, manager, director, head, intern]
+  locations:
+    - name: Bengaluru
+      aliases: [Bangalore]
+    - name: Hyderabad
+  country: India
+  allow_remote: true
+  max_experience_years: 3
+  min_pay: null               # e.g. "10 LPA", "$120k a year", "€60,000 per year"
+  pay_rates: {}               # e.g. {USD: 88, EUR: 100}: 1 unit = this many of min_pay's currency
+  allow_remote_worldwide: false  # true: also keep "Remote, Global/APAC" roles with no country limit
+  target_stacks: [python, sql, pandas, scikit-learn, pytorch, tensorflow, spark, r]
+  skip_stacks: [java, .net, php]
+  priority_companies: [Example Analytics Co, Another AI Startup]
+
+resumes:
+  versions:
+    - name: ml                 # deep-learning / ML-engineering roles
+      path: private/resumes/ml.html
+      trigger_keywords: [pytorch, tensorflow, deep learning, nlp, computer vision, llm]
+    - name: analytics          # analyst / BI roles
+      path: private/resumes/analytics.html
+      trigger_keywords: [tableau, power bi, looker, a/b testing, dashboards]
+    - name: main               # default
+      path: private/resumes/main.html
+
+triage:
+  score_top_n: 20
+  role_fit:
+    applied ML / data science: 20
+    ML engineering (production models): 18
+    analytics / BI: 14
+    data engineering: 12
+    research-only (publications required): 8
+  strong_min: 80
+  good_min: 65
+  possible_min: 50
+
+prescore:
+  strong_title_keywords: [data scientist, machine learning engineer, ml engineer, applied scientist]
+  stack_families:
+    python: [python, pandas, scikit-learn]
+    deep_learning: [pytorch, tensorflow]
+    data: [sql, spark]
+    r: [r]
+
+jobspy:
+  search_terms: [data scientist, machine learning engineer, data analyst]
+  sites: [naukri, indeed]
+  hours_old: 24
+  results_per_search: 25

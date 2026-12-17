@@ -1,0 +1,68 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Jane Doe – Resume</title>
+<!--
+  One-page resume template used by /setup. Copy to private/resumes/<version>.html and replace
+  every placeholder with REAL content from the candidate's own resume (never invent).
+  Checked automatically by `uv run python scripts/render_resume.py`:
+    - the name is the first text on the page (keep the <h1> layout below)
+    - the contact line keeps visible "  |  " separators and has exactly one email
+    - exactly one page; commas (not "·") in lists; no "+" or "→" in prose
+  Tighten to one page with `uv run python scripts/wrap_report.py <file>`.
+-->
+<style>
+@page { size: A4; margin: 0.45in 0.5in 0.4in 0.5in; }
+* { box-sizing: border-box; }
+body { font-family: "Times New Roman", Times, serif; font-size: 10.5pt; line-height: 1.25; color: #000; margin: 0; }
+a { color: #000; text-decoration: none; }
+h1 { text-align: center; font-size: 22pt; margin: 0; line-height: 1.05; }
+.head { margin-bottom: 3px; }
+h2 { font-size: 12pt; text-transform: uppercase; margin: 9px 0 3px; border-bottom: 0.8px solid #000; letter-spacing: 0.3px; }
+.row { display: flex; justify-content: space-between; align-items: baseline; }
+.org { font-weight: bold; }
+.sub { font-weight: bold; margin-top: 4px; }
+.sub .meta { font-weight: normal; font-style: italic; }
+.tech { font-style: italic; font-size: 9.8pt; }
+ul { margin: 1px 0 2px; padding-left: 16px; }
+li { margin: 0 0 1.5px; }
+.job { margin-top: 6px; }
+.skills div { margin: 1px 0; }
+</style></head><body>
+
+<!-- Name and contact live inside one <h1> so parsers read the name first. -->
+<div class="head"><h1 style="line-height:0.9">Jane Doe<br><span style="font-size:9.8pt;font-weight:normal;white-space:pre-wrap">City  |  +00-0000000000  |  <a href="mailto:jane@example.com">jane@example.com</a>  |  <a href="https://linkedin.com/in/example">LinkedIn</a>  |  <a href="https://github.com/example">GitHub</a></span></h1></div>
+
+<h2>Education</h2>
+<div class="row"><span><span class="org">University Name</span> | Degree, Major</span><span>2020 – 2024 | CGPA: 0.00</span></div>
+
+<h2>Work Experience</h2>
+<div class="row"><span><span class="org">Job Title</span> | Company</span><span>MM/YYYY – Present</span></div>
+<div class="row sub"><span>Project or Product Name</span><span class="meta">scale, e.g. 1,000+ users</span></div>
+<div class="tech">Technology, Technology, Technology</div>
+<ul>
+<li>Verb + what you built + how + the measurable result, e.g. cut latency <b>40%</b> by …</li>
+<li>Second achievement written the same way, only from the real resume.</li>
+</ul>
+
+<div class="row job"><span><span class="org">Earlier Title</span> | Earlier Company</span><span>MM/YYYY – MM/YYYY</span></div>
+<ul>
+<li>Achievement with a real, measured number where one exists.</li>
+</ul>
+
+<h2>Projects</h2>
+<div class="row sub"><span>Project Name</span><span class="meta">Technology, Technology</span></div>
+<ul>
+<li>What it does and the most interesting engineering in it.</li>
+</ul>
+
+<h2>Technical Skills</h2>
+<div class="skills">
+<div><b>Languages:</b> Language, Language</div>
+<div><b>Frameworks:</b> Framework, Framework</div>
+<div><b>Tools &amp; Data:</b> Tool, Database, Cloud</div>
+</div>
+
+<h2>Achievements</h2>
+<ul>
+<li><b>Award or ranking:</b> detail &nbsp;•&nbsp; <b>Another:</b> detail</li>
+</ul>
+</body></html>
