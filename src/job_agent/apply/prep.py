@@ -6,11 +6,12 @@ Never submits anything (D-006): it prepares files and information; the user appl
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from job_agent.apply.answers import heard_about
+from job_agent.apply.channel import application_channel
 from job_agent.facts import Facts
 from job_agent.models import ApplicationStatus
 from job_agent.profile import Profile, ResumeVersion
@@ -31,16 +32,6 @@ _AT_OR_AFTER_SUBMISSION = {
     ApplicationStatus.REJECTED,
     ApplicationStatus.INTERVIEW,
 }
-_ATS_HOSTS = {"greenhouse.io": "Greenhouse", "lever.co": "Lever", "ashbyhq.com": "Ashby"}
-# Job sites (often reached via Google Jobs / Monid): you apply on the site itself.
-_JOB_SITES = {
-    "wellfound.com": "Wellfound", "instahyre.com": "Instahyre", "cutshort.io": "Cutshort",
-    "shine.com": "Shine", "foundit.in": "foundit", "bebee.com": "BeBee",
-    "glassdoor.": "Glassdoor", "hirist.": "Hirist", "iimjobs.com": "iimjobs",
-    "internshala.com": "Internshala", "apna.co": "apna", "jobrapido.": "Jobrapido",
-    "jobleads.": "JobLeads", "simplyhired.": "SimplyHired", "kitjob.": "KitJob",
-    "talent500.": "Talent500", "uplers.com": "Uplers", "hiredoor.": "HireDoor",
-}  # fmt: skip
 
 
 @dataclass
@@ -56,24 +47,9 @@ class ApplyPlan:
     level: str | None
     answers: list[tuple[str, str]]
     missing: list[str]
+    heard_from: str | None = None  # "How did you hear about this job?" (where we found it)
+    worked_here: str | None = None  # "Have you worked here before?"
     warnings: list[str] = field(default_factory=list)
-
-
-def application_channel(link: str) -> str:
-    host = urlparse(link).netloc.lower()
-    for suffix, name in _ATS_HOSTS.items():
-        if host.endswith(suffix):
-            return f"{name} form on the company board (form filling: step 8)"
-    if "linkedin.com" in host:
-        return "LinkedIn - apply manually (Easy Apply is never automated)"
-    if "naukri.com" in host:
-        return "Naukri - apply manually"
-    if "indeed." in host:
-        return "Indeed - follow through to the company site"
-    for part, name in _JOB_SITES.items():
-        if part in host:
-            return f"{name} job site - apply there manually (may need an account)"
-    return "company careers site"
 
 
 def _warnings(session: Session, job: Job) -> list[str]:
@@ -148,5 +124,9 @@ def prepare_application(
         level=latest.match_level.value if latest else None,
         answers=facts.answers(today),
         missing=facts.missing(),
+        heard_from=heard_about(
+            (s.source, s.url) for s in sorted(job.sightings, key=lambda s: s.first_seen_at)
+        ),
+        worked_here=facts.worked_at(job.company.name),
         warnings=warnings,
     )

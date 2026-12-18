@@ -82,7 +82,7 @@ def test_to_score_sorted_by_prescore_with_links(workbook) -> None:  # type: igno
     assert apply_cell.value == "https://boards.greenhouse.io/co/jobs/2"
     assert apply_cell.hyperlink.target == "https://boards.greenhouse.io/co/jobs/2"
     assert ws.freeze_panes == "C2"
-    assert ws.auto_filter.ref == "A1:M4"  # 13 columns incl. Pay
+    assert ws.auto_filter.ref == "A1:N4"  # 14 columns incl. Pay and How to apply
 
 
 def test_scored_sorted_and_coloured_by_level(workbook) -> None:  # type: ignore[no-untyped-def]

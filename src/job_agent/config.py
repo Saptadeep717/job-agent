@@ -47,6 +47,9 @@ class Settings(BaseSettings):
         return value.strip()
 
     auto_export: bool = True
+    # `fill` uses its own Chrome profile that persists between runs (git-ignored), so sites
+    # see a returning browser instead of a blank one each time: fewer CAPTCHAs. No stealth.
+    browser_profile_dir: Path = Path("private/browser-profile")
     chrome_path: str | None = None  # defaults to the standard macOS Chrome location
     raw_retention_days: int = Field(default=30, ge=1, le=365)
     timezone: str = "Asia/Kolkata"

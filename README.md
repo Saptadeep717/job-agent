@@ -95,7 +95,21 @@ morning `job-agent daily` fetches jobs and alert emails and refreshes the tracke
 wake if the Mac was asleep). Scoring stays with you (`/hunt`). Set it back to `false` + sync to
 turn it off. `uv run job-agent schedule` shows the current state; logs: `private/logs/daily.log`.
 
-**Step 6 — apply to a job you like**
+**Step 6 — apply: the easy way (one command)**
+
+| With Claude | Without Claude |
+|---|---|
+| `claude`, then **`/apply`** (or paste: *run the job-agent apply loop*) | **`./scripts/jobs.sh`** |
+| gets jobs ready, offers to score new ones, shows one numbered list, drafts answers to company questions for your approval, opens and fills the form | gets jobs ready, shows the same list, fills forms / opens links; company questions are left to you |
+
+Both show **every open job you haven't applied to** — Claude-scored ones first, then the rest by
+pre-score, so you can apply **without scoring**. Type a **job ID** (it never changes), review the
+form in Chrome, click Submit yourself, then say **`done`** (or answer *"Submitted? y"*). The
+*How to apply* column says which are quick: **"Form — fill works"** (Greenhouse/Lever/Ashby) or
+**manual** (LinkedIn, Naukri, job and company sites). Terminal list any time:
+`uv run job-agent jobs [--only scored|unscored]`.
+
+**Step 6b — or apply step by step**
 ```sh
 uv run job-agent apply <id>   # picks your resume, names it for the company, shows answers, opens the link
 uv run job-agent fill <id>    # Greenhouse / Lever / Ashby: fills the form in Chrome
@@ -111,6 +125,14 @@ Sheets, or VS Code with the *Excel Viewer* extension. Terminal: `uv run job-agen
 
 **Step 8 — stop and come back any time:** `docker compose stop db` keeps your data;
 `./scripts/start.sh` + `/hunt` to continue.
+
+**Step 9 — get updates:** `git pull`, then `claude` → **`/update`**. It installs new
+dependencies and database changes, explains what's new from [`CHANGELOG.md`](CHANGELOG.md),
+walks you through any **Action needed** step, and asks only for new facts or settings you haven't
+filled in. Your `private/` files and `.env` are never overwritten (git ignores them). Keep your
+personal changes in `private/` (and `.env`): editing the shared code or docs can make a pull
+conflict. Without Claude: `git pull && ./scripts/start.sh`, then read the new
+`CHANGELOG.md` entries and compare `private/*.yaml` with `config/*.example.yaml`.
 
 **Extras:** `/deep-hunt` searches Google Jobs via Monid for more jobs (paid, ~$0.003 a run;
 needs `MONID_API_KEY`) · `uv run job-agent gaps` shows your most-missing skills.
@@ -291,11 +313,24 @@ remove them. `save-score` rejects any score whose parts don't add up.
   company in the last 30 days.
 
 **8. Fill — `job-agent fill <id>`**
-- Opens the form in **your visible Chrome**, matches fields by their label (name, email, phone,
-  LinkedIn, GitHub, current company, location, notice period…), fills only *empty* fields with
-  *your* facts, uploads the resume, and pastes an approved cover-letter draft if one exists.
-- Lists what's left for you (dropdowns, date pickers, company-specific questions), waits, then
-  asks *"Did you submit?"* — and records it only if you say yes.
+- Opens the form in **Chrome** (its own saved profile in `private/browser-profile/`, so sites see a
+  returning browser and show fewer CAPTCHAs), matches questions by their label, and fills only
+  *empty* ones:
+  - text boxes, dropdowns, searchable dropdowns, radio buttons and Yes/No buttons;
+  - from *your* facts: name, contact, links, location, country, education (school, degree,
+    field, GPA, year), notice period, relocation, experience;
+  - **"How did you hear about this job?"**: from where the job was actually found (company
+    board → "Company website", LinkedIn alert → "LinkedIn", Google Jobs → "Job board");
+  - **"Have you worked here before?"**: your usual answer, "Yes" for your `past_employers`;
+  - your **approved answers** for this job (`answers.yaml`) and an approved cover letter.
+- A dropdown option is picked only when it clearly matches; otherwise the question is left for
+  you. Demographic questions (gender, race, veteran, disability) are answered only if you opt in
+  (`private/voluntary.yaml`); consent boxes and Submit are never touched.
+- Saves every question it couldn't answer to `applications/job-<id>/questions.yaml` (see
+  [company questions](#company-specific-questions-claude-drafts-you-approve)), uploads the
+  resume, waits, then asks *"Did you submit?"* — and records it only if you say yes.
+- **CAPTCHAs** may still appear (usually when you click Submit): solve them yourself. The agent
+  never hides that it is automated and never solves CAPTCHAs (D-003).
 - Works for Greenhouse, Lever and Ashby forms. Company career sites (Workday etc.), LinkedIn,
   Naukri and other job sites are applied to by you, with the resume `apply` prepared.
 
@@ -503,9 +538,18 @@ The file is validated on every load — typos and unknown keys produce a clear e
 
 ### 2. `private/facts.yaml` — answers for application forms
 
-Name, email, phone, location, current company/title, LinkedIn/GitHub/portfolio, degree,
-graduation year, `career_start` (`"YYYY-MM"` — total experience is **computed** from it), notice
-period, current/expected CTC, `share_current_ctc` (true/false), relocation, work authorization.
+Name, email, phone, location, country, current company/title, LinkedIn/GitHub/portfolio,
+education (`school`, `degree`, `field_of_study`, `gpa`, `graduation_year`), `career_start` (`"YYYY-MM"` — total experience is **computed** from it), notice
+period, current/expected CTC, `share_current_ctc` (true/false), relocation, work authorization,
+`worked_here_before` (your usual answer, e.g. "No") and `past_employers` (where it's "Yes").
+
+**Optional demographic questions — `private/voluntary.yaml` (opt-in).** Gender, pronouns, race /
+ethnicity, Hispanic/Latino, veteran, disability, sexual orientation and transgender questions are
+voluntary, so `fill` leaves them to you by default. To have them answered, copy
+`config/voluntary.example.yaml` to `private/voluntary.yaml`, fill in the ones you want and set
+`enabled: true`. Empty ones use `default` (e.g. `"Prefer not to say"`, which also matches
+"Decline to self-identify", "I don't wish to answer", …) or stay with you. Consent boxes are
+never ticked and Claude never drafts these answers.
 
 Leave a value empty and it shows as **`ASK`** — it is never guessed. Current CTC is only ever
 filled into a form when `share_current_ctc: true`.
@@ -637,6 +681,27 @@ fill these in private/facts.yaml: Notice period
 after you submit: job-agent done 42 [--ref <confirmation>]
 ```
 
+### Company-specific questions (Claude drafts, you approve)
+
+Questions like *"Why do you want to work at Acme?"* can't come from your facts. The flow:
+
+```text
+1. job-agent fill 42 --dry-run     reads the form without a window; saves the questions it
+                                   couldn't answer → private/output/applications/job-42/questions.yaml
+2. In Claude: "answer the questions for 42"
+                                   Claude reads the job description, your resume files and facts,
+                                   drafts each answer, shows them to you; you edit / approve.
+                                   Opinion questions come from the job description; experience
+                                   questions only from your real resume (no new claims, numbers or
+                                   tech); factual or legal ones it can't know are marked ASK.
+                                   Approved answers → applications/job-42/answers.yaml
+3. job-agent fill 42               fills facts + approved answers + cover letter; you review,
+                                   solve any CAPTCHA, and click Submit yourself.
+```
+
+`answers.yaml` is plain YAML you can edit (`answers: {"Why Acme?": "…"}`); questions are matched
+by their text, ignoring case and `*`. Demographic questions are never drafted.
+
 Applying through LinkedIn Easy Apply or Naukri stays **manual**: run `apply` for the resume and
 answers, apply on the site, then `job-agent done <id>`.
 
@@ -656,8 +721,8 @@ opens it yourself.
 | **Summary** | one vertical page (lines up in Numbers, Excel and Sheets): *At a glance* (waiting to be scored, scored, applied all-time and last 7 days, interviews, follow-ups due) · jobs by source · scores by level · applications by status · top 10 to apply |
 | **By day** | one row per day, newest first: jobs **found**, **scored**, resumes **prepared**, applications **submitted**, and the companies you applied to that day — with totals |
 | **Applications** | rows turn **light green** when applied, **green** at interview, **light red** if rejected (plain = prepared, not sent yet) · every job you started on: status, **prepared on**, **applied on**, **follow up** (red **DUE** when it's time), last update, confirmation id, score, resume version and file, notes, apply link — newest first |
-| **To score** | unscored jobs, best pre-score first, with source, posted date, pay (if stated), stacks and links |
-| **Scored** | scored jobs, best first; level coloured (strong / good / possible / low), gaps and blockers |
+| **To score** | **every** fetched job that passed your filters but isn't scored yet, best pre-score first: source, posted date, pay (if stated), stacks, **how to apply** and links — apply straight from here if you don't want to wait for scoring (`job-agent apply <id>` works without a score) |
+| **Scored** | scored jobs, best first; level coloured (strong / good / possible / low), gaps and blockers, **how to apply** |
 | **All** | every column for every job, with the same green/red rows (inactive jobs in grey) |
 
 Every sheet has a frozen header, filter buttons and the **full link text** in the link columns, so
@@ -694,6 +759,7 @@ All commands: `uv run job-agent <command> --help`.
 | `rekey` | recompute stored dedupe keys after the normalisation rules change (reports possible duplicates) |
 | `refilter --days N` | re-apply the current rules to saved snapshots (no fetching); hides stored jobs that now fail |
 | `import [URL …] [--file F] [--source alert\|manual] [--force] [--no-fetch]` | add jobs from alert emails or links you found; lines: `url \| title \| company \| location` |
+| `jobs [--limit N] [--only all\|scored\|unscored] [--json]` | open jobs not applied to: scored first, then by pre-score, with *how to apply* (used by `/apply` and `scripts/jobs.sh`) |
 | `pending [--limit N] [--json] [--source S]` | unscored jobs, best pre-score first (`--json` includes descriptions for `/hunt`; `--source monid` for `/deep-hunt`) |
 | `save-score <id> --file score.json` | validate and save a score (parts within limits, sum matches, blocker cap, level agrees) |
 | `show <id> [--json]` | one job as a detail card (`--json`: everything incl. the description): links, pre-score, experience, stacks, sources, every score with breakdown, status |
@@ -735,7 +801,10 @@ private/
   resumes/main.html · resumes/fullstack.html
   raw/<date>/run-N.jsonl.gz · run-N-rejected.csv     # 30-day retention
   output/versions/<version>.pdf                     # rendered resume cache
-  output/applications/<date>/First_Last_SDE1_<Company>.pdf (+ _cover_letter.txt)  # hard links
+  output/applications/<date>/First_Last_SDE1_<Company>.pdf   # hard links to the version PDF
+  output/applications/job-<id>/questions.yaml · answers.yaml · cover_letter.txt
+  voluntary.yaml                                    # opt-in demographic answers (enabled: false by default)
+  browser-profile/                                  # fill's own Chrome profile (cookies; owner-only)
   output/job-tracker.xlsx                           # your tracker, refreshed after every change
   output/job-tracker.csv                            # only if you run `export --csv`
   triage/<date>/<job_id>.json                       # scores written by /hunt
@@ -797,6 +866,9 @@ uv run pytest -m browser                              # Chrome form-filling test
 | Resume render: "expected 1 page, got 2" | tighten wording; `scripts/wrap_report.py` shows lines with only a word or two |
 | `jobspy linkedin: 429` | expected — LinkedIn rate-limits logged-out clients; use alert emails |
 | `fill` times out loading a page | some boards are slow; retry, or apply with `apply` + manual form |
+| `fill`: Chrome "profile in use" error | close the other `fill` window first (one window per profile) |
+| A CAPTCHA appears in `fill` | solve it yourself; it gets rarer as the saved profile builds up history |
+| `fill` picked nothing in a dropdown | no option clearly matched your fact; choose it yourself, or add an approved answer to `answers.yaml` |
 | A good job was rejected | open `private/raw/<date>/run-N-rejected.csv`, adjust `profile.yaml`, run `refilter --days 7` |
 | `alembic check` reports drift | create a migration: `uv run alembic revision --autogenerate -m "…"` and review it |
 | `.xlsx` shows "binary file" in VS Code | install the *Excel Viewer* extension, or open it in Numbers / Excel / Google Sheets — see [tracker](#-your-job-tracker-excel) |
@@ -817,7 +889,10 @@ uv run pytest -m browser                              # Chrome form-filling test
   only job links, titles, companies and locations. Each sign-in is a token file in
   `private/google/` (owner-only); `job-agent gmail-logout <email>` removes it, and you can revoke
   access any time in your Google account (Security → Third-party access).
-- Form filling never clicks a button; submissions are always yours.
+- Form filling never clicks a submit button (only Yes/No answer buttons); submissions are
+  always yours. Demographic questions are answered only if you opt in (`private/voluntary.yaml`).
+- `fill`'s Chrome profile (`private/browser-profile/`) holds cookies for the sites you visit in
+  it; it stays on your machine and is git-ignored. Delete the folder to reset it.
 - Monid (optional) receives only your search terms and city; it runs only when you ask, with a
   cost cap per run.
 
@@ -835,8 +910,10 @@ uv run pytest -m browser                              # Chrome form-filling test
   arrive via Naukri/Indeed/alerts or Google Jobs (Monid), and their forms are filled by hand.
 - **Google Jobs results (Monid)**: about 40% have no posted date and descriptions can be short;
   most link to job sites rather than the company's own form.
-- **Form filling** handles standard text fields and resume upload; dropdowns, date pickers and
-  company-specific questions are left to you.
+- **Form filling** handles text fields, dropdowns, searchable dropdowns, radio and Yes/No
+  buttons, and resume upload. Date pickers, multi-select checkboxes, consent boxes and anything
+  without a clear match are left to you. Matching is by label text, so unusual wording can be
+  missed (it then shows up in `questions.yaml`).
 - **Scoring** runs inside Claude Code, so it is interactive (and uses your Claude plan), not
   unattended.
 - Tested on macOS; Linux should work; Windows only via WSL2 (untested).
@@ -883,15 +960,16 @@ job-agent/
 │   ├── pipeline/           discover.py · filters.py · prescore.py · pay.py · normalise.py · rawstore.py
 │   ├── triage/score.py     the validated scoring contract
 │   ├── resume/             render.py (HTML→PDF + checks) · versions.py (pick + cache)
-│   ├── apply/              prep.py (apply) · form.py (fill)
+│   ├── apply/              prep.py (apply) · form.py (fill) · answers.py (questions/answers files) · channel.py (how to apply) · voluntary.py (opt-in answers)
 │   └── tracker/            models.py · repository.py · queries.py · report.py · excel.py
 ├── migrations/             Alembic migrations
 ├── tests/                  unit/ · integration/ · browser/ · fixtures/
-├── scripts/                start.sh · verify_ats_boards.py · render_resume.py · wrap_report.py
-├── config/                 profile examples (backend, data scientist) · facts.example.yaml · resume.template.html
-├── .claude/skills/         setup/ (guided setup) · hunt/ (daily scoring) · deep-hunt/ (paid search)
+├── scripts/                start.sh · jobs.sh (apply loop, no Claude) · verify_ats_boards.py · render_resume.py · wrap_report.py
+├── config/                 profile examples (backend, data scientist) · facts.example.yaml · voluntary.example.yaml · resume.template.html
+├── .claude/skills/         setup/ (guided setup) · hunt/ (daily scoring) · apply/ (apply loop) · update/ (after git pull) · deep-hunt/ (paid search)
 ├── project-context/        overview · architecture · decisions (D-001…) · conventions
 ├── docs/                   status · roadmap · research notes · session notes
+├── CHANGELOG.md            what changed for users, with Action needed steps (read by /update)
 ├── docker-compose.yml      local PostgreSQL
 └── pyproject.toml / uv.lock
 ```

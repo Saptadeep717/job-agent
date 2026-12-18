@@ -14,7 +14,9 @@ Updated 2026-12-18. **v1 is complete.** Dates are targets.
 | 7 | Reports, Excel tracker (auto-refresh, By day, Applications), CSV | ✅ |
 | 8 | `fill`: Greenhouse/Lever/Ashby form filling, never submits | ✅ |
 | 9 | Extras built in v1: Monid `/deep-hunt` (paid, optional), pay rule in any currency + boost, worldwide-remote roles, retries/backoff, structured logs, CI with PostgreSQL, `daily` + schedule toggle, closed postings, README + getting-started guide | ✅ |
-| — | First commit | user |
+| 10 | Richer `fill` (dropdowns, radio, Yes/No, education, how-did-you-hear, worked-here-before), Claude-drafted company answers you approve, persistent fill profile (D-034) | ✅ |
+| 11 | `/apply` loop + `scripts/jobs.sh`, `jobs` list, How to apply column, opt-in demographic answers (D-035) | ✅ |
+| 12 | Generic updates: `/update` skill, `CHANGELOG.md`, example-file + compatibility rules (D-036) | ✅ |
 
 ## Next (proposed, not started — user to choose)
 | Idea | Notes |

@@ -67,8 +67,12 @@ Ask in this order; confirm your understanding in one line after each answer.
    enough or they want variants for different role types (e.g. ML vs analytics) and which
    keywords should pick each variant.
 9. **Form facts** (all optional): current company and title, career start month (YYYY-MM),
-   degree and graduation year, notice period, current and expected pay, whether forms may see
-   current pay, relocation, work authorization.
+   country, education (school, degree, field of study, GPA, graduation year), notice period,
+   current and expected pay, whether forms may see current pay, relocation, work authorization,
+   "have you worked here before?" (usual answer) and past employers. Mention that optional
+   demographic questions (gender etc.) are left to them unless they opt in via
+   `private/voluntary.yaml` (copy of `config/voluntary.example.yaml`, `enabled: true`); never
+   ask for these answers yourself.
 10. **Notes for scoring** (optional): skills they know only at a basic level, work that should
     count in a particular way → `private/triage_notes.md`.
 

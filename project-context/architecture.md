@@ -28,7 +28,12 @@
         ▼  (human)
  ⑧ APPLY          `apply`: pick main/full-stack resume, hard-link as First_Last_SDE1_Co.pdf,
                   form answers (ASK when unknown)                       apply/prep.py
-                  `fill`: Greenhouse/Lever/Ashby in visible Chrome, never clicks  apply/form.py
+                  `fill`: Greenhouse/Lever/Ashby in Chrome (own profile): facts, how-did-
+                  you-hear, worked-here-before, approved answers, opt-in demographics;
+                  never clicks Submit                                   apply/form.py
+                  unanswered questions → questions.yaml → Claude drafts → user approves →
+                  answers.yaml                                          apply/answers.py
+                  `jobs` / `/apply` / scripts/jobs.sh: pick ID → apply → fill → done
                   `done` → Applied + 7-day follow-up; `mark` interview/rejected
  ⑨ TRACK          PostgreSQL → private/output/job-tracker.xlsx (auto-refresh after every
                   data-changing command; /hunt opens it on Scored)       tracker/excel.py
@@ -43,7 +48,8 @@
 - **Nothing is deleted by rules:** rejected postings stay in raw snapshots; low scores, low pay and
   closed postings rank low or hide, never delete.
 - **Config-driven candidate:** profile, facts, resumes and companies live in git-ignored `private/`.
-- **The human submits:** form filling never clicks; Applied is recorded only on confirmation.
+- **The human submits:** form filling never clicks Submit (only Yes/No answer buttons); Applied is
+  recorded only on confirmation. Demographic questions only from the user's opt-in file.
 
 ## Storage
 - PostgreSQL: `companies`, `jobs` (incl. pay, `closed_at`), `job_sightings`, `evaluations`,

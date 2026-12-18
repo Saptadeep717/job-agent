@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from job_agent.apply.prep import application_channel
+from job_agent.apply.channel import application_channel, how_to_apply
 from job_agent.facts import Facts
 from job_agent.profile import load_profile
 from job_agent.resume.versions import pick_version, version_by_name, version_pdf
@@ -128,3 +128,20 @@ def test_link_or_copy_replaces_an_existing_file(tmp_path: Path) -> None:
     dst.write_bytes(b"old")
     link_or_copy(src, dst)
     assert dst.read_bytes() == b"new"
+
+
+@pytest.mark.parametrize(
+    ("link", "label"),
+    [
+        ("https://job-boards.greenhouse.io/acme/jobs/1", "Form (Greenhouse) - fill works"),
+        ("https://jobs.ashbyhq.com/acme/x", "Form (Ashby) - fill works"),
+        ("https://www.linkedin.com/jobs/view/1", "LinkedIn - manual"),
+        ("https://www.naukri.com/job-listings-x", "Naukri - manual"),
+        ("https://in.indeed.com/viewjob?jk=1", "Indeed - via company site"),
+        ("https://wellfound.com/jobs/1", "Wellfound - manual"),
+        ("https://careers.example.com/1", "Company site - manual"),
+        (None, ""),
+    ],
+)
+def test_how_to_apply(link: str | None, label: str) -> None:
+    assert how_to_apply(link) == label

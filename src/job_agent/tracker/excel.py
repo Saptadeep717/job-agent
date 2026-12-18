@@ -73,6 +73,7 @@ TO_SCORE = [
     Col("Min yrs", "experience_min", 8, "int"),
     Col("Pay", "pay", 14),
     Col("Stacks", "technologies", 18),
+    Col("How to apply", "how_to_apply", 26),
     Col("Job link", "job_url", 40, "link"),
     Col("Apply link", "apply_url", 40, "link"),
 ]
@@ -88,6 +89,7 @@ SCORED = [
     Col("Gaps", "gaps", 30),
     Col("Blockers", "blockers", 24),
     Col("Status", "status", 15, "status"),
+    Col("How to apply", "how_to_apply", 26),
     Col("Job link", "job_url", 40, "link"),
     Col("Apply link", "apply_url", 40, "link"),
 ]
@@ -112,7 +114,7 @@ APPLICATIONS = [
 ]
 _ALL_WIDTHS = {
     "title": 40, "company": 22, "location": 20, "gaps": 28, "blockers": 22, "notes": 28,
-    "job_url": 40, "apply_url": 40, "resume_path": 40,
+    "job_url": 40, "apply_url": 40, "resume_path": 40, "how_to_apply": 26,
 }  # fmt: skip
 _ALL_KINDS = {
     "job_url": "link", "apply_url": "link", "match_level": "level", "status": "status",

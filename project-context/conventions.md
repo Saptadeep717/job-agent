@@ -30,6 +30,12 @@ private/        git-ignored candidate data and outputs
 - Tests marked `integration` (DB/network) are excluded from default runs.
 - CI: `.github/workflows/ci.yml` runs ruff, format check, mypy and unit tests on push.
 
+## Changes users will notice (D-036)
+- Add a `CHANGELOG.md` entry under today's date: **New**, **Changed**, **Action needed** ("none").
+- New private setting → also in the matching `config/*.example.yaml` (new file → new example;
+  env setting → `.env.example`); `tests/unit/test_examples.py` checks facts, voluntary and `.env`.
+- Renamed or reshaped settings keep accepting the old form, plus an Action needed line.
+
 ## Git
 - Small, focused commits with descriptive messages. No commits without user approval (per general rules).
 - Never commit `private/`, `.env`, generated PDFs, or tracker exports.

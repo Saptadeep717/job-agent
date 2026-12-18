@@ -173,7 +173,7 @@ def test_fill_refuses_job_site_links_before_preparing_anything(monkeypatch: obje
     facts = EXAMPLE.with_name("facts.example.yaml")
     args = ["fill", "345", "--dry-run", "--profile", str(EXAMPLE), "--facts", str(facts)]
     result = runner.invoke(app, args)
-    assert result.exit_code == 1
+    assert result.exit_code == 3  # EXIT_NOT_FILLABLE: scripts fall back to `apply`
     assert "Wellfound job site" in result.output
 
 

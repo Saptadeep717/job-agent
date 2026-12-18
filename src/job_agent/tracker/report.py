@@ -10,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from job_agent.apply.channel import how_to_apply
 from job_agent.facts import Facts
 from job_agent.models import ApplicationStatus, MatchLevel
 from job_agent.pipeline.pay import PayView
@@ -160,7 +161,8 @@ def render_markdown(rep: Report, hours: int, today: date) -> str:
 
 
 EXPORT_COLUMNS = [
-    "job_id", "company", "title", "location", "sources", "job_url", "apply_url", "date_posted",
+    "job_id", "company", "title", "location", "sources", "how_to_apply", "job_url", "apply_url",
+    "date_posted",
     "date_discovered", "experience_min", "experience_max", "pay", "prescore", "score",
     "match_level",
     "scored_on",
@@ -208,6 +210,7 @@ def export_rows(
                 "sources": ", ".join(sorted({s.source.value for s in j.sightings})),
                 "job_url": j.url,
                 "apply_url": j.apply_url,
+                "how_to_apply": how_to_apply(j.apply_url or j.url),
                 "date_posted": day(j.posted_at),
                 "date_discovered": day(j.created_at),
                 "experience_min": j.experience_min_years,

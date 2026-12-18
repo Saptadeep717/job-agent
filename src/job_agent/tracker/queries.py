@@ -37,6 +37,38 @@ def pending_jobs(session: Session, limit: int, source: JobSource | None = None) 
     return list(session.scalars(stmt))
 
 
+_SUBMITTED = (ApplicationStatus.APPLIED, ApplicationStatus.REJECTED, ApplicationStatus.INTERVIEW)
+
+
+def open_jobs(session: Session, limit: int, which: str = "all") -> tuple[list[Job], int]:
+    """Active jobs not yet applied to: scored ones first (best score), then unscored ones by
+    pre-score. `which`: all | scored | unscored. Returns (first `limit` jobs, total)."""
+    stmt = (
+        select(Job)
+        .outerjoin(Application, Application.job_id == Job.id)
+        .where(
+            Job.is_active.is_(True),
+            (Application.id.is_(None)) | (Application.status.not_in(_SUBMITTED)),
+        )
+        .options(
+            selectinload(Job.company), selectinload(Job.sightings), selectinload(Job.evaluations)
+        )
+    )
+    jobs = list(session.scalars(stmt))
+    if which == "scored":
+        jobs = [j for j in jobs if j.evaluations]
+    elif which == "unscored":
+        jobs = [j for j in jobs if not j.evaluations]
+
+    def rank(j: Job) -> tuple[int, int, int]:
+        if j.evaluations:
+            return (0, -j.evaluations[-1].score, j.id)
+        return (1, -(j.prescore if j.prescore is not None else -1), j.id)
+
+    jobs.sort(key=rank)
+    return jobs[:limit], len(jobs)
+
+
 def pending_count(session: Session, source: JobSource | None = None) -> int:
     stmt = select(func.count(Job.id)).where(*_pending_filter(source))
     return session.scalar(stmt) or 0

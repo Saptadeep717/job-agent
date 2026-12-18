@@ -1,0 +1,21 @@
+# Optional self-identification answers for application forms (gender, race, veteran...).
+# These questions are voluntary and entirely your choice. `job-agent fill` leaves them alone
+# unless you copy this file to private/voluntary.yaml (git-ignored) and set `enabled: true`.
+#
+# - Fill in only what you want answered; anything empty uses `default`, or is left to you.
+# - Write the answer the way forms usually phrase it; fill picks the option that clearly
+#   matches and leaves the question to you if none does.
+# - A "decline" answer (e.g. "Prefer not to say") also matches the other usual wordings
+#   ("Decline to self-identify", "I don't wish to answer", ...).
+# - Consent boxes ("I agree to the privacy policy") are never ticked, even when enabled.
+# - Claude never drafts these answers.
+enabled: false
+gender:                # e.g. "Male", "Female", "Non-binary"
+pronouns:              # e.g. "he/him", "she/her", "they/them"
+race_ethnicity:        # e.g. "Asian"
+hispanic_latino:       # e.g. "No"
+veteran_status:        # e.g. "I am not a protected veteran"
+disability_status:     # e.g. "No, I do not have a disability"
+sexual_orientation:
+transgender:
+default:               # for any question above left empty, e.g. "Prefer not to say"

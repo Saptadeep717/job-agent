@@ -3,7 +3,9 @@
 Last verified: 2026-12-18
 
 ## Current focus
-**v1 is complete** (2026-12-18). The database was reset for a fresh start (backup in
+**v1 is complete** (2026-12-18), plus D-034 (richer form filling, Claude-drafted company answers,
+persistent fill profile) and D-035 (`/apply` loop, `scripts/jobs.sh`, `jobs` list, How to apply,
+opt-in demographic answers) and D-036 (`/update`, `CHANGELOG.md`, update rules) — uncommitted, awaiting the user's commit. The database was reset for a fresh start (backup in
 `private/backups/`). Next: the user commits, then uses it daily (`./scripts/start.sh` → `/hunt`);
 pick the next feature from `docs/roadmap.md`.
 
@@ -58,6 +60,18 @@ pick the next feature from `docs/roadmap.md`.
 
 - **2026-12-18 (D-033):** closed postings — after a fetch, active jobs whose Greenhouse/Lever/Ashby posting is no longer listed on a board that answered with ≥ 1 job are closed (`jobs.closed_at`, migration `f14bbc62148c`, inactive, never deleted; reopened if listed again); search sources are never closed. Summary sheet redesigned as one vertical page; applied / interview / rejected rows coloured green / green / red in Applications and All.
 
+- **2026-12-18 (D-034, after v1):** richer `fill` — native / searchable dropdowns, radio groups, Yes/No buttons, lone yes/no checkboxes; education (school, degree, field, GPA, year), country, "how did you hear" (from the job's earliest sighting), "worked here before" (`worked_here_before` + `past_employers`); demographic questions and consent boxes never touched; unanswered questions saved to `applications/job-<id>/questions.yaml`, Claude-drafted answers approved by the user in `answers.yaml` (hunt skill workflow), cover letter moved to the same per-job folder (old path still read); persistent Chrome profile `private/browser-profile` (0700) for fewer CAPTCHAs, no stealth; per-field retry after React re-renders. Live read-only/fake-facts checks on Greenhouse (InMobi, Zscaler) and Ashby (Tekion): Country, City, School, Location picked from searchable lists; "How did you learn" → "Zscaler Careers Page"; "previously worked for Zscaler" → "No, I have never worked for Zscaler"; Gender/Sex/Pronoun skipped; uploads disabled, nothing submitted. CLI flow checked end to end in a throwaway database against a local form.
+
+- **2026-12-18 (D-035):** `job-agent jobs` (open jobs not applied to: scored first, then pre-score; `--only`, `--json`); *How to apply* column (CLI + To score / Scored / All sheets; `apply/channel.py`); `/apply` skill (guided loop: ready → optional scoring → pick ID → apply → dry-run questions → Claude drafts, user approves → `fill --no-prompt` in background → user submits → `done`); `scripts/jobs.sh` (same loop without Claude; `fill` exit 3 → `apply` + "Submitted?"); opt-in demographic answers (`private/voluntary.yaml`, created with `enabled: false`; example in `config/`). `/update` skill for existing installs after `git pull` (deps + migrations via start.sh, what's new, asks only for new facts/settings, never overwrites private data). It is generic: it finds new settings by comparing `private/*.yaml` / `.env` with `config/*.example.yaml` / `.env.example`; AGENTS.md now requires every new private setting in its example file, enforced by `tests/unit/test_examples.py` (facts, voluntary, .env). `.env.example` gained the optional path settings. **D-036:** `CHANGELOG.md` (New / Changed / Action needed per date; entries for v1 and 2026-12-19); `/update` reads entries since the last pull and walks through Action needed lines; AGENTS.md rules: changelog for user-visible changes, backward-compatible renames. Tested: `jobs` table/JSON, `fill --no-prompt` exits when the tab is closed (closed from outside via CDP in the test), exit 3 on LinkedIn, `done` removes the job from the list, `jobs.sh` with scripted input (invalid entry, more, skip, quit) — all in throwaway databases.
+
+## Checks run (2026-12-18, D-035)
+- `ruff check` / `ruff format --check` → clean; `mypy` → no issues
+- `pytest` → 326 passed · `-m integration` → 35 passed · `-m browser` → 5 passed; `alembic check` → no drift
+
+## Checks run (2026-12-18, D-034)
+- `ruff check` / `ruff format --check` → clean; `mypy` → no issues
+- `pytest` → 305 passed · `-m integration` → 34 passed · `-m browser` → 4 passed; `alembic check` → no drift
+
 ## Checks run (2026-12-18, end of v1)
 - `uv run ruff check .` / `ruff format --check .` → clean; `uv run mypy` (strict, incl. scripts) → no issues
 - `uv run pytest` → 271 passed · `-m integration` → 34 passed · `-m browser` → 2 passed
@@ -78,10 +92,9 @@ pick the next feature from `docs/roadmap.md`.
 - Nothing.
 
 ## Blockers / needed from user
-- Fill the ASK fields in `private/facts.yaml`: notice period, current/expected CTC, share current CTC (true/false), relocation, work authorization, portfolio URL.
+- Fill the ASK fields in `private/facts.yaml`: current/expected CTC, share current CTC (true/false), portfolio URL. Optional: `private/voluntary.yaml` (off).
 - LinkedIn/Naukri job alerts set to daily email (needed by Dec 21).
 - Choose report channel (Telegram/email) and hosting (EC2/Railway).
-- Nothing committed yet — first commit awaits user approval.
 
 ## Known issues
 - The Monid API key was pasted into a chat on 2026-12-17: rotate it at app.monid.ai and update `.env`.
@@ -92,4 +105,4 @@ pick the next feature from `docs/roadmap.md`.
 - The machine's EnterpriseDB PostgreSQL 17 service was stopped and disabled by the user (2026-12-17); the project DB now uses port 5432. Re-enabling that service would conflict.
 
 ## Next step
-User approval of the full-stack resume; then `/hunt` CLI commands (`pending`, `save-score`), version picker, `gaps` report and the project `triage` skill.
+User commits D-034; then daily use (`./scripts/start.sh` → `/hunt` → `/apply`, or `./scripts/jobs.sh` without Claude). Next feature from `docs/roadmap.md` when the user chooses.

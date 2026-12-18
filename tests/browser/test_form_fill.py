@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import Page, sync_playwright
 
 from job_agent.apply.form import fill_form
+from job_agent.apply.voluntary import Voluntary
 from job_agent.facts import Facts
 
 pytestmark = pytest.mark.browser
@@ -64,3 +65,49 @@ def test_lever_like_form_with_cover_letter(page: Page, resume: Path) -> None:
     assert page.input_value("input[name='urls[GitHub]']") == "https://github.com/example"
     assert page.input_value("textarea[name=comments]") == "Dear team, ..."
     assert page.evaluate("window.__submitted") is False
+
+
+def test_rich_form_dropdowns_radios_yes_no_and_questions(page: Page, resume: Path) -> None:
+    page.goto((FORMS / "rich_form.html").as_uri())
+    facts = FACTS.model_copy(
+        update={"school": "Example University", "degree": "Bachelor of Engineering",
+                "willing_to_relocate": "Yes"}
+    )  # fmt: skip
+    report = fill_form(
+        page, facts, resume,
+        extra={"heard_from": "Company website", "worked_here": "No"},
+        answers={"preferred shift": "Day"},
+    )  # fmt: skip
+
+    assert page.input_value("#school") == "Example University"  # typed, then picked from list
+    assert page.input_value("#degree") == "Bachelor's Degree"
+    assert page.input_value("#hear") == "Careers Page"  # via the "careers page" alias
+    assert page.is_checked("input[name=worked][value=n]")
+    assert page.evaluate("window.__pressed") == "rel-yes"
+    assert page.input_value("#shift") == "Day"  # approved answer from answers.yaml
+    assert page.input_value("#gender") == ""  # voluntary: never filled
+    assert "Gender" in report.voluntary
+    assert not page.is_checked("#consent")  # consent is always the user's
+    asked = {q.label: q for q in report.questions}
+    assert "Why do you want to work at Acme? *" in asked  # saved for Claude to draft
+    assert asked["Why do you want to work at Acme? *"].required
+    assert "I agree to the privacy policy" in asked
+    assert page.evaluate("window.__submitted") is False
+
+
+def test_unclear_dropdown_is_left_and_saved_with_its_options(page: Page, resume: Path) -> None:
+    page.goto((FORMS / "rich_form.html").as_uri())
+    report = fill_form(page, FACTS, resume, extra={"heard_from": "Naukri"})
+    assert page.input_value("#hear") == ""  # no Naukri / job board option -> not guessed
+    hear = next(q for q in report.questions if q.label.startswith("How did you hear"))
+    assert hear.options == ["Referral", "Careers Page", "LinkedIn"]
+    assert any("How did you hear" in n for n in report.needs_you)
+
+
+def test_voluntary_answers_only_when_opted_in(page: Page, resume: Path) -> None:
+    page.goto((FORMS / "rich_form.html").as_uri())
+    report = fill_form(page, FACTS, resume, voluntary=Voluntary(enabled=True, gender="Female"))
+    assert page.input_value("#gender") == "Female"
+    assert "Gender" not in report.voluntary
+    assert all(q.label != "Gender" for q in report.questions)  # never saved for Claude
+    assert not page.is_checked("#consent")  # consent stays manual even when opted in

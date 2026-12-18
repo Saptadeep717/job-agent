@@ -15,6 +15,8 @@ from job_agent.tracker.models import Run
 from job_agent.tracker.queries import (
     gap_report,
     last_successful_fetch,
+    mark_applied,
+    open_jobs,
     pending_jobs,
     save_evaluation,
 )
@@ -173,3 +175,20 @@ def test_pending_can_be_limited_to_monid_jobs(session: Session) -> None:
     assert "Platform Engineer" in {j.title for j in only}
     assert "Backend Engineer 20" not in {j.title for j in only}
     assert pending_count(session, JobSource.MONID) == len(only)
+
+
+def test_open_jobs_scored_first_then_prescore_and_hides_applied(session: Session) -> None:
+    unscored_low, unscored_high = _add(session, 11, 20), _add(session, 12, 90)
+    scored, applied = _add(session, 13, 5), _add(session, 14, 95)
+    _save(session, scored, gaps=[])
+    mark_applied(session, applied, None, datetime.now(UTC))
+
+    ids = [j.id for j in open_jobs(session, 1000)[0]]
+    assert applied not in ids  # already applied: nothing left to do
+    assert ids.index(scored) < ids.index(unscored_high) < ids.index(unscored_low)
+    scored_only = [j.id for j in open_jobs(session, 1000, "scored")[0]]
+    assert scored in scored_only
+    assert unscored_high not in scored_only
+    unscored_only = [j.id for j in open_jobs(session, 1000, "unscored")[0]]
+    assert scored not in unscored_only
+    assert unscored_high in unscored_only

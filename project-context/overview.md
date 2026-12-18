@@ -21,8 +21,13 @@ Single candidate per repo copy. Multi-user is out of scope (each person runs the
   dream company, freshness, experience, pay vs minimum, staffing agencies), closed postings (D-033).
 - Scoring in Claude Code (`/hunt`) with a fixed, code-validated rubric (D-021, pay blocker D-027).
 - Two pre-made, approved resumes (main, full-stack) picked per job (D-018); no per-job tailoring.
-- `apply` / `fill` (never submits, D-006, D-023) / `done` / `mark`; PostgreSQL tracker; one
-  auto-refreshed Excel workbook; reports and CSV export.
+- `apply` / `fill` (never submits, D-006, D-023) / `done` / `mark`; `fill` handles dropdowns,
+  radio and Yes/No buttons, education, "how did you hear", company questions drafted by Claude and
+  approved by the user, opt-in demographic answers (D-034, D-035); the `/apply` loop and
+  `scripts/jobs.sh` (pick a job ID → apply → done); `jobs` list with *How to apply*; PostgreSQL
+  tracker; one auto-refreshed Excel workbook; reports and CSV export.
+- Updates for existing installs: `git pull` → `/update`, driven by `CHANGELOG.md` and the example
+  files (D-036).
 - `job-agent daily` + optional morning schedule toggle (D-032).
 
 **Out:** auto-submission, LinkedIn Easy Apply / Naukri apply automation, logging in to job sites,
@@ -32,13 +37,13 @@ per-job resume rewriting, multi-user hosting.
 | Area | Choice |
 |---|---|
 | Language / tooling | Python 3.12, uv, ruff, mypy (strict), pytest; GitHub Actions CI (unit + PostgreSQL integration) |
-| Interface | Typer CLI (+ rich tables); Claude Code skills `/setup`, `/hunt`, `/deep-hunt` |
+| Interface | Typer CLI (+ rich tables); Claude Code skills `/setup`, `/hunt`, `/apply`, `/update`, `/deep-hunt`; `scripts/jobs.sh` |
 | Database | PostgreSQL 16 in Docker; SQLAlchemy 2 + Alembic migrations |
 | HTTP | httpx with timeouts and retries with jittered exponential backoff (D-029) |
 | Job sources | public ATS APIs, python-jobspy, Gmail API (google-auth-oauthlib), Monid (optional) |
 | LLM | none in the automated path; scoring in Claude Code |
 | Resume rendering | HTML → PDF via installed Chrome (Playwright); one-page + parse checks |
-| Form filling | Playwright, visible Chrome, label-based, never clicks |
+| Form filling | Playwright, installed Chrome with its own persistent profile, label-based; text, dropdowns, radio, Yes/No buttons; never clicks Submit, no stealth / CAPTCHA solving |
 | Tracker view | openpyxl workbook (`private/output/job-tracker.xlsx`) + CSV |
 | Logging | structured logfmt / JSON lines to stderr |
 | Scheduling | optional macOS launchd agent for `job-agent daily` (toggle in `.env`) |

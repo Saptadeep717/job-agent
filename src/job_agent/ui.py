@@ -46,7 +46,7 @@ def link_text(url: str | None, label: str) -> Text:
 
 def jobs_table(title: str, caption: str | None = None) -> Table:
     table = Table(title=title, caption=caption, title_justify="left", header_style="bold")
-    table.add_column("#", justify="right", style="dim", no_wrap=True)
+    table.add_column("ID", justify="right", style="dim", no_wrap=True)  # the job ID to act on
     return table
 
 

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import typer
+import yaml
 from rich.table import Table
 from rich.text import Text
 from sqlalchemy import text
@@ -20,8 +21,17 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from job_agent import __version__, schedule, ui
+from job_agent.apply.answers import (
+    answers_path,
+    cover_letter_path,
+    load_answers,
+    questions_path,
+    save_questions,
+)
+from job_agent.apply.channel import application_channel, how_to_apply
 from job_agent.apply.form import fill_form
-from job_agent.apply.prep import application_channel, prepare_application
+from job_agent.apply.prep import prepare_application
+from job_agent.apply.voluntary import load_voluntary
 from job_agent.config import get_settings
 from job_agent.db import make_engine, session_scope
 from job_agent.facts import load_facts
@@ -55,6 +65,7 @@ from job_agent.tracker.queries import (
     list_applications,
     mark_applied,
     mark_outcome,
+    open_jobs,
     pending_count,
     pending_jobs,
     save_evaluation,
@@ -72,6 +83,8 @@ from job_agent.triage.score import ScoreIn, resolve_level
 DEFAULT_PROFILE = Path("private/profile.yaml")
 DEFAULT_COMPANIES = Path("private/companies.yaml")
 DEFAULT_FACTS = Path("private/facts.yaml")
+DEFAULT_VOLUNTARY = Path("private/voluntary.yaml")  # opt-in self-identification answers
+EXIT_NOT_FILLABLE = 3  # `fill`: the link is not an ATS form; scripts fall back to `apply`
 
 # Commands that change the tracker; after any of them succeeds the workbook is refreshed.
 WRITE_COMMANDS = {
@@ -645,6 +658,67 @@ def pending(
         ui.print_table(table)
 
 
+@app.command()
+def jobs(
+    limit: int = typer.Option(30, min=1, max=500, help="How many jobs to list."),
+    which: Annotated[
+        str, typer.Option("--only", help="all | scored | unscored", case_sensitive=False)
+    ] = "all",
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable (for /apply)."),
+) -> None:
+    """Open jobs you haven't applied to: scored first, then unscored by pre-score. Pick an ID."""
+    which = which.lower()
+    if which not in ("all", "scored", "unscored"):
+        typer.echo("--only must be all, scored or unscored", err=True)
+        raise typer.Exit(code=2)
+    with session_scope(make_engine()) as session:
+        found, total = open_jobs(session, limit, which)
+        if as_json:
+            rows: list[dict[str, object]] = []
+            for j in found:
+                e = j.evaluations[-1] if j.evaluations else None
+                rows.append(
+                    {
+                        **job_to_dict(j, full=False, pay_view=_pay_view()),
+                        "score": e.score if e else None,
+                        "level": e.match_level.value if e else None,
+                        "how_to_apply": how_to_apply(j.apply_url or j.url),
+                    }
+                )
+            payload = {"total": total, "jobs": rows}
+            typer.echo(json.dumps(payload, ensure_ascii=False, indent=1, default=str))
+            return
+        table = ui.jobs_table(
+            f"{total} open jobs you haven't applied to",
+            caption=f"showing {len(found)} · scored first, then by pre-score · "
+            "apply: job-agent fill <ID> (forms) or apply <ID>",
+        )
+        table.add_column("Score", justify="right", no_wrap=True)
+        table.add_column("Company", max_width=22, overflow="ellipsis", no_wrap=True)
+        table.add_column("Role", max_width=42, overflow="ellipsis", no_wrap=True)
+        table.add_column("Location", max_width=18, overflow="ellipsis", no_wrap=True)
+        table.add_column("How to apply", max_width=28, overflow="ellipsis", no_wrap=True)
+        table.add_column("Link", no_wrap=True)
+        for j in found:
+            e = j.evaluations[-1] if j.evaluations else None
+            score = (
+                ui.score_text(e.score, e.match_level.value)
+                if e
+                else Text(f"pre {j.prescore if j.prescore is not None else '-'}", style="dim")
+            )
+            link = j.apply_url or j.url
+            table.add_row(
+                str(j.id),
+                score,
+                j.company.name,
+                j.title,
+                j.location or "",
+                how_to_apply(link),
+                ui.link_text(link, "open"),
+            )
+        ui.print_table(table)
+
+
 def low_pay_problem(
     session: Session,
     job_id: int,
@@ -832,11 +906,19 @@ def apply_cmd(
         typer.echo(f"warning: {w}")
     typer.echo("answers for the form:")
     for q, a in plan.answers:
+        if q == "Worked here before":  # this company's answer (past employers -> Yes)
+            a = plan.worked_here or "ASK"
         typer.echo(f"  {q:<20} {a}")
+    typer.echo(f"  {'How did you hear':<20} {plan.heard_from or 'ASK'}")
     if plan.missing:
         typer.echo(f"fill these in private/facts.yaml: {', '.join(plan.missing)}")
-    cover = plan.resume_path.with_name(plan.resume_path.stem + "_cover_letter.txt")
-    typer.echo(f"cover letter (if a form asks): draft it to {cover} - `fill` will use it")
+    out = settings.output_dir
+    typer.echo(f"cover letter (if a form asks): draft it to {cover_letter_path(out, plan.job_id)}")
+    typer.echo(
+        f"company questions: `fill {plan.job_id} --dry-run` saves them to "
+        f"{questions_path(out, plan.job_id)}; approved answers go in "
+        f"{answers_path(out, plan.job_id)}"
+    )
     typer.echo(f"after you submit: job-agent done {plan.job_id} [--ref <confirmation>]")
     if not no_open:
         webbrowser.open(plan.link)
@@ -992,10 +1074,21 @@ def fill(
         bool,
         typer.Option("--dry-run", help="Headless: fill, print the report, close. No prompts."),
     ] = False,
+    no_prompt: Annotated[
+        bool,
+        typer.Option(
+            "--no-prompt",
+            help="For Claude / scripts: keep Chrome open until you close the form tab, then "
+            "exit without questions (record it with `done <id>`).",
+        ),
+    ] = False,
     profile_path: Annotated[Path, typer.Option("--profile")] = DEFAULT_PROFILE,
     facts_path: Annotated[Path, typer.Option("--facts")] = DEFAULT_FACTS,
+    voluntary_path: Annotated[Path, typer.Option("--voluntary")] = DEFAULT_VOLUNTARY,
 ) -> None:
-    """Open the application form in Chrome and fill what's known. YOU review and submit."""
+    """Open the application form in Chrome and fill what's known. YOU review and submit.
+
+    Exit code 3: the link is not a Greenhouse/Lever/Ashby form (apply manually via `apply`)."""
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from playwright.sync_api import sync_playwright
@@ -1012,7 +1105,7 @@ def fill(
         raise typer.Exit(code=1)
     if not application_channel(link).startswith(FILLABLE):
         typer.echo(f"not a fillable ATS form ({application_channel(link)}); use `apply {job_id}`")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=EXIT_NOT_FILLABLE)
     try:
         with session_scope(make_engine()) as session:
             plan = prepare_application(
@@ -1021,30 +1114,83 @@ def fill(
     except (LookupError, ValueError, ResumeCheckError) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
-    cover_path = plan.resume_path.with_name(plan.resume_path.stem + "_cover_letter.txt")
-    cover = cover_path.read_text(encoding="utf-8") if cover_path.exists() else None
+    out = settings.output_dir
+    legacy_cover = plan.resume_path.with_name(plan.resume_path.stem + "_cover_letter.txt")
+    cover_path = next(
+        (p for p in (cover_letter_path(out, job_id), legacy_cover) if p.exists()), None
+    )
+    cover = cover_path.read_text(encoding="utf-8") if cover_path else None
+    try:
+        answers = load_answers(answers_path(out, job_id))
+    except (ValueError, yaml.YAMLError) as exc:
+        typer.echo(f"answers file is invalid: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    extra = {"heard_from": plan.heard_from, "worked_here": plan.worked_here}
+    try:
+        voluntary = load_voluntary(voluntary_path)
+    except (ValueError, yaml.YAMLError) as exc:
+        typer.echo(f"{voluntary_path} is invalid: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
 
     typer.echo(f"opening {plan.company} - {plan.title} ({plan.channel.split()[0]})")
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel="chrome", headless=dry_run)
-            page = browser.new_page()
+            # Own persistent profile (git-ignored): a returning browser gets fewer CAPTCHAs.
+            # Chrome allows one window per profile at a time.
+            profile_dir = settings.browser_profile_dir
+            profile_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            browser = pw.chromium.launch_persistent_context(
+                profile_dir, channel="chrome", headless=dry_run, no_viewport=True
+            )
+            page = browser.pages[0] if browser.pages else browser.new_page()
             page.goto(plan.link, wait_until="load", timeout=60_000)
             # Some boards never go network-idle (analytics); it's only a best effort.
             with contextlib.suppress(PlaywrightTimeout):
                 page.wait_for_load_state("networkidle", timeout=8_000)
             page.wait_for_selector("input, textarea", timeout=20_000)
-            report = fill_form(page, facts, plan.resume_path, cover)
+            report = fill_form(
+                page,
+                facts,
+                plan.resume_path,
+                cover,
+                extra=extra,
+                answers=answers,
+                voluntary=voluntary,
+            )
             typer.echo(f"filled {len(report.filled)} fields, uploaded {len(report.uploaded)}:")
             for line in report.filled + report.uploaded:
                 typer.echo(f"  ok   {line}")
             for line in report.needs_you:
                 typer.echo(f"  YOU  {line}")
+            for line in report.voluntary:
+                typer.echo(f"  YOU  voluntary (never filled): {line}")
+            qfile = questions_path(out, job_id)
+            if report.questions:
+                n = save_questions(
+                    qfile, job_id, plan.company, plan.title, plan.link, report.questions
+                )
+                typer.echo(f"  {n} unanswered question(s) saved to {qfile}")
+                typer.echo(
+                    "  ask Claude to draft answers; approved ones go in "
+                    f"{answers_path(out, job_id)} and the next `fill` uses them"
+                )
+            elif qfile.exists():
+                qfile.unlink()  # everything is answered now
             if plan.missing:
                 typer.echo(f"  (facts still ASK: {', '.join(plan.missing)})")
             if dry_run:
                 browser.close()
                 typer.echo("dry run: browser closed, nothing submitted, nothing recorded")
+                return
+            if no_prompt:
+                typer.echo("\nReview and submit in the browser. Nothing was submitted for you.")
+                typer.echo("Close the form tab when you're finished.")
+                sys.stdout.flush()
+                with contextlib.suppress(PlaywrightError):  # closed the whole window: also fine
+                    page.wait_for_event("close", timeout=0)
+                with contextlib.suppress(PlaywrightError):
+                    browser.close()
+                typer.echo(f"form closed. If you submitted: job-agent done {job_id}")
                 return
             typer.echo("\nReview everything in the browser. Nothing was submitted.")
             typer.echo("Submit there yourself if you're happy, then come back here.")

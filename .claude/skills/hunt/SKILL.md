@@ -105,21 +105,52 @@ uv run job-agent save-score <job_id> --file private/triage/<YYYY-MM-DD>/<job_id>
 3. **Top 5**: apply link (`apply_url` or `url`) and the resume version `job-agent apply` will pick
    (a version's trigger keyword in the title, or 2+ in the description; else the default).
 4. Low/blocked jobs in one line each with the blocker (they remain available).
-5. Mention `uv run job-agent gaps --days 7` if many gaps repeat.
+5. Mention `uv run job-agent gaps --days 7` if many gaps repeat. To apply, the user can say
+   `/apply` (guided loop: pick an ID, say done).
 6. Last step — open the tracker on the Scored sheet (does nothing if the user turned it off):
    `uv run job-agent open-tracker`
 
 ## 6. Applying (when the user picks a job)
 - `uv run job-agent apply <id>` — resume copy named for the company, link, form answers (ASK =
   unknown fact: ask the user, never guess).
-- `uv run job-agent fill <id>` — opens the form in Chrome, fills known fields, uploads the
-  resume, lists what the user must do; never submits. Asks "Did you submit?" and records Applied
+- `uv run job-agent fill <id>` — opens the form in Chrome (its own saved profile), fills known
+  fields — text, dropdowns, radio and Yes/No buttons, education, "how did you hear", "worked
+  here before", approved answers — uploads the resume, saves unanswered questions, lists what
+  the user must do; never submits. CAPTCHAs are solved by the user, never worked around. Asks "Did you submit?" and records Applied
   only on "yes". LinkedIn/Naukri links: manual (`apply` only).
 - After the user submits elsewhere: `uv run job-agent done <id> [--ref <id>]`.
+
+### Company-specific questions ("answer the questions for <id>")
+1. If `private/output/applications/job-<id>/questions.yaml` doesn't exist (or is old), run
+   `uv run job-agent fill <id> --dry-run` (headless, nothing submitted or recorded).
+2. Read the questions, the job (`uv run job-agent show <id> --json`), the resume version files in
+   `private/resumes/` and `private/facts.yaml`. Draft an answer for each question:
+   - **Opinion / motivation** ("why us", "why this role"): 2–4 plain sentences, specific to the
+     job description and company; no filler.
+   - **Experience** ("a project you're proud of", "experience with X?"): only what the resume
+     says — never new claims, numbers, employers or technologies. If the resume doesn't cover
+     it, say so honestly (e.g. "No professional experience with X; I've used Y, which…") or ASK.
+   - **Dropdown / radio questions** (`options` listed): answer with one of the options exactly.
+   - **Facts the files don't contain** (CTC, address, nationality, dates, references) and
+     **legal declarations** (right to work, sponsorship, conflicts of interest, relatives at the
+     company, procurement/government roles): mark **ASK** and ask the user; never assume.
+     `work_authorization` in facts may support a suggestion, but the user confirms it.
+   - **Never** draft demographic questions (gender, race, veteran, disability) or tick consent
+     boxes — those stay with the user. Skip optional questions that don't help (e.g. "Website"
+     when there's no portfolio).
+3. Show all drafts in one list; the user edits / approves. Only then write the approved ones to
+   `private/output/applications/job-<id>/answers.yaml`, using each question's text exactly:
+   ```yaml
+   answers:
+     "Why do you want to work at Acme? *": "…"
+     "Do you have the legal right to work in India?": "Yes"
+   ```
+4. Tell the user to run `uv run job-agent fill <id>`; it fills facts + approved answers, they
+   review, solve any CAPTCHA themselves, and click Submit.
 
 ### Cover letters (only when a form asks or the user requests one)
 Write 150–220 words, plain and specific: why this role/company (from the job description), two
 or three of the candidate's real achievements that match it (from the resume files only — no
 new claims, numbers or technologies), and a short close. No "I am writing to express…" filler.
-Show it to the user for approval, then save it to the path `apply` prints
-(`…/<resume name>_cover_letter.txt`); `fill` puts it into the cover-letter box.
+Show it to the user for approval, then save it to
+`private/output/applications/job-<id>/cover_letter.txt`; `fill` puts it into the cover-letter box.

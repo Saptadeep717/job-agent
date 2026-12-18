@@ -4,12 +4,16 @@ full_name: Jane Doe
 email: jane@example.com
 phone: "+91-0000000000"
 current_location: Bengaluru
+country: India
 current_company: Example Corp
 current_title: Software Engineer
 linkedin_url: https://linkedin.com/in/example
 github_url: https://github.com/example
 portfolio_url:
-degree: B.E. Computer Science
+school: Example University
+degree: Bachelor of Engineering (B.E.)
+field_of_study: Computer Science
+gpa: "8.0/10"
 graduation_year: 2024
 career_start: "2025-07"        # total experience is computed from this
 notice_period:                 # e.g. "30 days" or "Immediate"
@@ -18,3 +22,6 @@ share_current_ctc:             # true / false — may forms see your current CTC
 expected_ctc:
 willing_to_relocate:           # e.g. "Yes, within India"
 work_authorization:            # e.g. "Indian citizen"
+# "Have you worked here before?" — your usual answer, and the companies where it's "Yes".
+worked_here_before:            # e.g. "No"
+past_employers: []             # e.g. ["Example Corp"]

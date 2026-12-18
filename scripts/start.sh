@@ -48,5 +48,7 @@ cat <<'MSG'
 
 Ready. Next:
   claude            then type /hunt     (fetches if stale, scores, summarises)
-  uv run job-agent pending | tracker | report
+                    or /apply           (pick a job ID, apply, say done)
+  ./scripts/jobs.sh                     (apply loop without Claude)
+  uv run job-agent jobs | pending | tracker | report
 MSG
